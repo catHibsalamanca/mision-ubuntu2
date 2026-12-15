@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Misión Ubuntu - Simulador CETIS 160</title>
+<style>
+:root {
+  --bg: #1e1e1e;
+  --terminal-bg: #0c0c0c;
+  --text: #cccccc;
+  --prompt: #00ff00;
+  --accent: #e95420;
+  --success: #00c853;
+  --error: #ff5252;
+  --panel: #252526;
+  --border: #3c3c3c;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Ubuntu', 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+header {
+  background: #2d2d2d;
+  padding: 10px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid var(--accent);
+  flex-shrink: 0;
+}
+header h1 { font-size: 1.1rem; color: #fff; }
+header .subtitle { font-size: 0.75rem; color: #aaa; }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; }
+button {
+  background: var(--accent);
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+button:hover { background: #c2410c; }
+button.secondary { background: #444; }
+button.secondary:hover { background: #555; }
+.main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+.terminal-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--terminal-bg);
+  min-width: 0;
+}
+.terminal {
+  flex: 1;
+  padding: 12px;
+  overflow-y: auto;
+  font-family: 'Ubuntu Mono', 'Consolas', 'Courier New', monospace;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.terminal .output { color: #ddd; }
+.terminal .prompt-line { color: var(--prompt); }
+.terminal .error { color: var(--error); }
+.terminal .success { color: var(--success); }
+.input-area {
+  display: flex;
+  padding: 8px 12px;
+  background: #111;
+  border-top: 1px solid #333;
+  flex-shrink: 0;
+}
+.input-area span { color: var(--prompt); margin-right: 8px; white-space: nowrap; }
+.input-area input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.side-panel {
+  width: 320px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.side-panel h2 {
+  padding: 12px;
+  font-size: 0.95rem;
+  background: #333;
+  border-bottom: 1px solid var(--border);
+}
+.progress-bar-container {
+  margin: 12px;
+  background: #333;
+  border-radius: 6px;
+  height: 22px;
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--success));
+  width: 0%;
+  transition: width 0.4s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  color: white;
+  font-weight: bold;
+}
+.phases {
+  padding: 0 12px 12px;
+  font-size: 0.8rem;
+}
+.phase {
+  padding: 6px 0;
+  border-bottom: 1px solid #333;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.phase.done { color: var(--success); }
+.phase.current { color: #ffb74d; font-weight: bold; }
+.phase .status { width: 18px; text-align: center; }
+.feedback {
+  margin: 12px;
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  min-height: 60px;
+}
+.feedback.ok { background: #1b5e20; color: #c8e6c9; }
+.feedback.bad { background: #b71c1c; color: #ffcdd2; }
+.feedback.info { background: #0d47a1; color: #bbdefb; }
+.modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+.modal.active { display: flex; }
+.modal-content {
+  background: #2d2d2d;
+  padding: 24px;
+  border-radius: 8px;
+  max-width: 700px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+  border: 2px solid var(--accent);
+}
+.modal-content h2 { margin-bottom: 12px; color: #fff; }
+.modal-content pre {
+  background: #111;
+  padding: 12px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+.form-group { margin-bottom: 12px; }
+.form-group label { display: block; margin-bottom: 4px; font-size: 0.85rem; }
+.form-group input {
+  width: 100%;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #555;
+  background: #111;
+  color: white;
+}
+@media (max-width: 800px) {
+  .main { flex-direction: column; }
+  .side-panel { width: 100%; max-height: 40vh; border-left: none; border-top: 1px solid var(--border); }
+  .terminal { font-size: 13px; }
+}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu+Mono&family=Ubuntu:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+<header>
+  <div>
+    <h1>🛡️ Misión Ubuntu - CETIS 160</h1>
+    <div class="subtitle">Simulador de práctica forense / terminal</div>
+  </div>
+  <div class="controls">
+    <button id="btnUsb">Insertar USB SUNTRONICS</button>
+    <div id="timerBox" style="background:#333; color:#fff; padding:6px 12px; border-radius:4px; font-size:0.85rem; font-family:monospace; min-width:90px; text-align:center;">
+      00:00
+    </div>
+    <button id="btnGuia" class="secondary">Guía</button>
+    <button id="btnProfesor" class="secondary">Profesor</button>
+    <button id="btnReset" class="secondary">Reiniciar</button>
+  </div>
+</header>
+<div class="main">
+  <div class="terminal-container">
+    <div class="terminal" id="terminal"></div>
+    <div class="input-area">
+      <span id="promptSpan">ubuntu@suntronics:~$</span>
+      <input type="text" id="cmdInput" autocomplete="off" autofocus placeholder="Escribe un comando...">
+    </div>
+  </div>
+  <div class="side-panel">
+    <h2>Progreso de la Misión</h2>
+    <div class="progress-bar-container">
+      <div class="progress-bar" id="progressBar">0%</div>
+    </div>
+    <div class="phases" id="phasesList"></div>
+    <div class="feedback info" id="feedback">Inserta la USB para comenzar la misión.</div>
+  </div>
+</div>
+
+<!-- Modales -->
+<div class="modal" id="modalGuia">
+  <div class="modal-content">
+    <h2>📖 Guía de la Misión Ubuntu</h2>
+    <p><strong>Objetivo:</strong> Practicar comandos de terminal Ubuntu en un escenario de misión forense. Debes copiar evidencia de una USB, crear un usuario agente, gestionar permisos, evadir trampas del "hacker", analizar procesos zombie y generar un respaldo final.</p>
+    <p style="margin-top:10px;"><strong>Tips importantes:</strong></p>
+    <ul style="margin-left:20px; margin-top:8px;">
+      <li>Sigue el orden de los pasos. La barra de progreso solo avanza con comandos correctos.</li>
+      <li>Usa <code>sudo</code> cuando sea necesario.</li>
+      <li>La contraseña del usuario <code>agente</code> es <code>mision2026</code>.</li>
+      <li>Cambia entre usuarios con <code>su - usuario</code> y <code>exit</code>.</li>
+      <li>Observa los mensajes del sistema (bloqueos, claves, procesos).</li>
+      <li>Al final debes generar el archivo <code>evidencia_mision.tar.gz</code> y copiarlo a la USB.</li>
+    </ul>
+    <button onclick="document.getElementById('modalGuia').classList.remove('active')" style="margin-top:16px;">Cerrar</button>
+  </div>
+</div>
+
+<div class="modal" id="modalProfesor">
+  <div class="modal-content">
+    <h2>🔒 Acceso Profesor</h2>
+    <div class="form-group">
+      <label>Contraseña:</label>
+      <input type="password" id="profPass">
+    </div>
+    <button onclick="checkProfesor()">Entrar</button>
+    <button onclick="document.getElementById('modalProfesor').classList.remove('active')" class="secondary">Cancelar</button>
+    <div id="profContent" style="display:none; margin-top:16px;">
+      <h3>Fases y códigos correctos (solo profesor)</h3>
+      <pre id="profSteps"></pre>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modalFinal">
+  <div class="modal-content">
+    <h2>🎉 ¡Misión Completada!</h2>
+    <p>Has terminado todos los pasos de la Misión Ubuntu. Ingresa tus datos para generar la evidencia.</p>
+    <div class="form-group">
+      <label>Nombre completo:</label>
+      <input type="text" id="nombreAlumno" required>
+    </div>
+    <div class="form-group">
+      <label>Grupo:</label>
+      <input type="text" id="grupoAlumno" placeholder="Ej. 3D, 3E, etc." required>
+    </div>
+    <div class="form-group">
+      <label>Correo electrónico:</label>
+      <input type="email" id="correoAlumno" required>
+    </div>
+    <div class="form-group">
+      <label>Fecha:</label>
+      <input type="date" id="fechaAlumno">
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+      <button onclick="enviarReporte()">Enviar evidencia al profesor</button>
+      <button onclick="descargarEvidencia()" class="secondary">Descargar evidencia</button>
+      <button onclick="document.getElementById('modalFinal').classList.remove('active')" class="secondary">Cerrar</button>
+    </div>
+    <p id="envioStatus" style="margin-top:12px; font-size:0.85rem;"></p>
+  </div>
+</div>
+
+<script>
+// ==================== ESTADO DEL SIMULADOR ====================
+const state = {
+  currentUser: 'ubuntu',
+  currentDir: '/home/ubuntu',
+  usbMounted: false,
+  waitingPassword: false,
+  passwordTarget: null,
+  processes: [],
+  phase: 0,
+  completedPhases: new Set(),
+  history: [],
+  histIndex: -1
+};
+
+const phases = [
+  { id: 1, name: "1. Copiar y extraer de USB", check: () => state.extracted },
+  { id: 2, name: "2. Crear usuario agente", check: () => state.agenteCreated },
+  { id: 3, name: "3. Mover carpeta misión", check: () => state.moved },
+  { id: 4, name: "4. Permisos (chown + chmod 000)", check: () => state.permisosSet },
+  { id: 5, name: "4.1-4.2 Cambiar a agente y listar", check: () => state.switchedToAgente },
+  { id: 6, name: "5-6. Reconocimiento (whoami + ls)", check: () => state.reconDone },
+  { id: 7, name: "7. Grep (detecta bloqueo)", check: () => state.grepBlocked },
+  { id: 8, name: "8-9. Evadir y chmod 644", check: () => state.chmod644 },
+  { id: 9, name: "10-11. Ver clave maestra", check: () => state.sawMasterKey },
+  { id: 10, name: "13. Grep de claves", check: () => state.grep2 },
+  { id: 11, name: "14-15. Reparar trampa (enlace falso)", check: () => state.symlinkFixed },
+  { id: 12, name: "16-17. Verificar trampa como agente", check: () => state.verifiedTrap },
+  { id: 13, name: "19. Segunda reparación trampa", check: () => state.trapFixed2 },
+  { id: 14, name: "20-25. Claves maestra y secundaria", check: () => state.secondaryKey },
+  { id: 15, name: "26. Ejecutar proceso zombie", check: () => state.zombieRunning },
+  { id: 16, name: "27-29. Auditar y aniquilar zombie", check: () => state.zombieKilled },
+  { id: 17, name: "30-32. Empaquetar evidencia", check: () => state.tarCreated },
+  { id: 18, name: "33-34. Copiar y verificar en USB", check: () => state.copiedToUsb },
+  { id: 19, name: "35. Misión finalizada", check: () => state.missionComplete }
+];
+
+// Sistema de archivos virtual simplificado
+const fs = {
+  '/': { type: 'dir', children: {} },
+  '/home': { type: 'dir', children: {} },
+  '/home/ubuntu': { type: 'dir', children: {} },
+  '/media': { type: 'dir', children: {} },
+  '/media/ubuntu': { type: 'dir', children: {} }
+};
+
+// Contenido de la evidencia (simulado)
+const evidenceContent = {
+  clave: "clave maestra:AGENTE-CETIS-2026\nInformación confidencial del atacante.\nClave secundaria: BACKUP-KEY-9981",
+  log: "2026-12-04 10:15:23 - Acceso desde IP sospechosa\n2026-12-04 10:16:01 - Intento de ocultar procesos",
+  backup: ".clave_backup: BACKUP-KEY-9981",
+  zombie: "#!/bin/bash\necho 'Proceso zombie iniciado...'\nwhile true; do sleep 5; done"
+};
+
+function initFS() {
+  fs['/home/ubuntu'] = { type: 'dir', children: {} };
+  fs['/home/agente'] = null; // se crea después
+  state.extracted = false;
+  state.agenteCreated = false;
+  state.moved = false;
+  state.permisosSet = false;
+  state.switchedToAgente = false;
+  state.reconDone = false;
+  state.grepBlocked = false;
+  state.chmod644 = false;
+  state.sawMasterKey = false;
+  state.grep2 = false;
+  state.grep3 = false;
+  state.symlinkFixed = false;
+  state.verifiedTrap = false;
+  state.trapFixed2 = false;
+  state.grepFinal = false;
+  state.secondaryKey = false;
+  state.zombieRunning = false;
+  state.zombieKilled = false;
+  state.tarCreated = false;
+  state.copiedToUsb = false;
+  state.missionComplete = false;
+  state.clavePerm = '000';
+  state.processes = [];
+}
+
+function getPrompt() {
+  const user = state.currentUser;
+  const shortDir = state.currentDir.replace('/home/' + user, '~').replace('/home/ubuntu', '~');
+  return `${user}@suntronics:${shortDir}$`;
+}
+
+function print(text, cls = 'output') {
+  const term = document.getElementById('terminal');
+  const div = document.createElement('div');
+  div.className = cls;
+  div.textContent = text;
+  term.appendChild(div);
+  term.scrollTop = term.scrollHeight;
+}
+
+function updatePrompt() {
+  document.getElementById('promptSpan').textContent = getPrompt();
+}
+
+function updateProgress() {
+  let done = 0;
+  phases.forEach(p => {
+    if (p.check()) {
+      state.completedPhases.add(p.id);
+      done++;
+    }
+  });
+  const pct = Math.round((done / phases.length) * 100);
+  const bar = document.getElementById('progressBar');
+  bar.style.width = pct + '%';
+  bar.textContent = pct + '%';
+
+  const list = document.getElementById('phasesList');
+  list.innerHTML = '';
+  phases.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'phase' + (state.completedPhases.has(p.id) ? ' done' : (done === p.id - 1 ? ' current' : ''));
+    div.innerHTML = `<span class="status">${state.completedPhases.has(p.id) ? '✓' : '○'}</span> ${p.name}`;
+    list.appendChild(div);
+  });
+
+  if (state.copiedToUsb && !state.missionComplete) {
+    state.missionComplete = true;
+    playSuccessSound();
+    setFeedback('🎉 ¡FELICIDADES! Has completado toda la Misión Ubuntu. Excelente trabajo, agente.', 'ok');
+    print('\n========================================', 'success');
+    print('  MISIÓN UBUNTU COMPLETADA CON ÉXITO', 'success');
+    print('  Has superado todas las capas del atacante.', 'success');
+    print('========================================\n', 'success');
+    setTimeout(() => {
+      document.getElementById('modalFinal').classList.add('active');
+      document.getElementById('fechaAlumno').valueAsDate = new Date();
+    }, 1200);
+  }
+}
+
+function playSuccessSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = ctx.currentTime;
+    // Secuencia de tonos de éxito
+    const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.15, now + i * 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.4);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.15);
+      osc.stop(now + i * 0.15 + 0.4);
+    });
+  } catch (e) {
+    // Silencioso si el navegador bloquea audio
+  }
+}
+
+function setFeedback(msg, type = 'info') {
+  const el = document.getElementById('feedback');
+  el.className = 'feedback ' + type;
+  el.textContent = msg;
+}
+
+function mountUSB() {
+  if (state.usbMounted) {
+    print('USB ya está montada en /media/ubuntu/SUNTRONICS', 'error');
+    return;
+  }
+  state.usbMounted = true;
+  fs['/media/ubuntu/SUNTRONICS'] = { type: 'dir', children: {
+    'mision_ubuntu_archivos_v2.tar.gz': { type: 'file', content: 'TAR_CONTENT' }
+  }};
+  print('USB SUNTRONICS montada en /media/ubuntu/SUNTRONICS', 'success');
+  print('Contiene: mision_ubuntu_archivos_v2.tar.gz');
+  setFeedback('USB insertada correctamente. Puedes comenzar el Paso 1.', 'ok');
+}
+
+function resolvePath(path) {
+  if (path.startsWith('~')) path = path.replace('~', '/home/' + state.currentUser);
+  if (!path.startsWith('/')) {
+    path = state.currentDir + '/' + path;
+  }
+  return path.replace(/\/+/g, '/').replace(/\/$/, '') || '/';
+}
+
+function execute(cmd) {
+  cmd = cmd.trim();
+  if (!cmd) return;
+  print(getPrompt() + ' ' + cmd, 'prompt-line');
+
+  if (state.waitingPassword) {
+    if (cmd === 'mision2026') {
+      state.currentUser = 'agente';
+      state.currentDir = '/home/agente';
+      state.waitingPassword = false;
+      state.switchedToAgente = true;
+      print('Bienvenido agente. Has cambiado al usuario agente.', 'success');
+      setFeedback('✓ Cambio a usuario agente correcto.', 'ok');
+    } else {
+      print('su: Authentication failure', 'error');
+      setFeedback('✗ Autenticación fallida. Revisa la contraseña del usuario agente.', 'bad');
+    }
+    updatePrompt();
+    updateProgress();
+    return;
+  }
+
+  const parts = cmd.split(/\s+/);
+  const base = parts[0];
+
+  try {
+    switch (base) {
+      case 'ls':
+        handleLs(parts);
+        break;
+      case 'cd':
+        handleCd(parts[1] || '~');
+        break;
+      case 'cp':
+        handleCp(parts);
+        break;
+      case 'tar':
+        handleTar(parts);
+        break;
+      case 'sudo':
+        handleSudo(parts.slice(1));
+        break;
+      case 'adduser':
+      case 'usermod':
+        print('Este comando requiere sudo. Usa: sudo ' + cmd, 'error');
+        break;
+      case 'su':
+        handleSu(parts);
+        break;
+      case 'whoami':
+        print(state.currentUser);
+        if (state.currentUser === 'agente') state.reconDone = true;
+        break;
+      case 'grep':
+        handleGrep(parts);
+        break;
+      case 'cat':
+        handleCat(parts);
+        break;
+      case 'chmod':
+        handleChmod(parts);
+        break;
+      case 'chown':
+        print('chown ejecutado (simulado).');
+        break;
+      case 'mv':
+        handleMv(parts);
+        break;
+      case 'ln':
+        handleLn(parts);
+        break;
+      case 'rm':
+        print('rm ejecutado (simulado).');
+        break;
+      case 'mkdir':
+        print('Directorio creado.');
+        break;
+      case 'ps':
+        handlePs();
+        break;
+      case 'free':
+        print('              total        used        free      shared  buff/cache   available\nMem:           7.7G        2.1G        4.8G        120M        800M        5.2G');
+        if (state.zombieRunning) {
+          print('AVISO: Uso de memoria elevado detectado por proceso zombie.');
+          setFeedback('✓ free -h ejecutado. Anota los valores del zombie.', 'ok');
+        }
+        break;
+      case 'df':
+        print('Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        50G   12G   36G  25% /\n/dev/sdb1        16G  1.2G   14G   8% /media/ubuntu/SUNTRONICS');
+        setFeedback('✓ df -h ejecutado. Anota el espacio comprometido.', 'ok');
+        break;
+      case 'head':
+        print('Mostrando primeras líneas (simulado).');
+        if (cmd.includes('ps')) setFeedback('✓ head aplicado correctamente.', 'ok');
+        break;
+      case 'tail':
+        print('Mostrando últimas líneas (simulado).');
+        break;
+      case 'less':
+      case 'more':
+        print('(Presiona q para salir - simulado)');
+        break;
+      case 'echo':
+        print(parts.slice(1).join(' '));
+        break;
+      case 'id':
+        print(`uid=1000(${state.currentUser}) gid=1000(${state.currentUser}) groups=1000(${state.currentUser})${state.currentUser === 'agente' ? ',27(sudo)' : ''}`);
+        break;
+      case 'groups':
+        print(state.currentUser === 'agente' ? 'agente sudo' : 'ubuntu sudo');
+        break;
+      case 'pwd':
+        print(state.currentDir);
+        break;
+      case 'history':
+        print('1  ls\n2  cd\n3  sudo adduser agente\n... (historial simulado)');
+        break;
+      case 'file':
+        print(parts[1] ? parts[1] + ': ASCII text' : 'file: missing operand');
+        break;
+      case 'stat':
+        print('  File: ' + (parts[1] || '.') + '\n  Size: 1234\tBlocks: 8\tIO Block: 4096');
+        break;
+      case 'touch':
+        print('Archivo tocado (simulado).');
+        break;
+      case 'nano':
+      case 'vi':
+      case 'vim':
+        print('Editor de texto no disponible en el simulador. Usa cat para ver contenido.');
+        break;
+      case 'bash':
+      case 'sh':
+        if (cmd.includes('-c')) {
+          print('Comando bash -c ejecutado.');
+          if (cmd.includes('ln -s') || cmd.includes('enlace_falso')) {
+            state.trapFixed2 = true;
+            state.symlinkFixed = true;
+            setFeedback('✓ Reparación de trampa ejecutada correctamente.', 'ok');
+          }
+        }
+        break;
+      case 'pkill':
+        if (cmd.includes('zombie')) {
+          state.processes = state.processes.filter(p => !p.includes('zombie'));
+          state.zombieRunning = false;
+          state.zombieKilled = true;
+          print('Proceso zombie terminado.');
+          setFeedback('✓ Proceso zombie aniquilado correctamente.', 'ok');
+        }
+        break;
+      case 'exit':
+        if (state.currentUser === 'agente') {
+          state.currentUser = 'ubuntu';
+          state.currentDir = '/home/ubuntu';
+          print('Has vuelto al usuario ubuntu.');
+        }
+        break;
+      case 'pwd':
+        print(state.currentDir);
+        break;
+      case 'clear':
+        document.getElementById('terminal').innerHTML = '';
+        break;
+      default:
+        print('bash: ' + base + ': command not found', 'error');
+        setFeedback('✗ Comando no reconocido. Verifica la sintaxis y el orden de los pasos.', 'bad');
+    }
+  } catch (e) {
+    print('Error al ejecutar: ' + e.message, 'error');
+  }
+
+  updatePrompt();
+  updateProgress();
+}
+
+function handleLs(parts) {
+  const pathArg = parts.find(p => !p.startsWith('-')) || '.';
+  const resolved = resolvePath(pathArg);
+
+  // USB
+  if (resolved.includes('/media/ubuntu') && !state.usbMounted) {
+    print('ls: cannot access \'' + pathArg + '\': No such file or directory', 'error');
+    return;
+  }
+  if (resolved.includes('SUNTRONICS') && state.usbMounted) {
+    let listing = 'mision_ubuntu_archivos_v2.tar.gz';
+    if (state.copiedToUsb) {
+      listing += '\nevidencia_mision.tar.gz\nacceso.log';
+    }
+    print(listing);
+    if (state.copiedToUsb && state.currentUser === 'ubuntu') {
+      if (!state.missionComplete) {
+        state.missionComplete = true;
+        playSuccessSound();
+        setFeedback('🎉 ¡FELICIDADES! Has completado toda la Misión Ubuntu. Excelente trabajo, agente.', 'ok');
+        print('\n========================================', 'success');
+        print('  MISIÓN UBUNTU COMPLETADA CON ÉXITO', 'success');
+        print('  Has superado todas las capas del atacante.', 'success');
+        print('========================================\n', 'success');
+      }
+    }
+    return;
+  }
+
+  // Carpeta trampa (Paso 11) — debe ir antes de la carpeta mision general
+  if (resolved.includes('trampa') && state.symlinkFixed) {
+    print('total 12\nlrwxrwxrwx 1 agente agente 28 dic  4 19:20 enlace_falso -> ../evidencia/clave.txt\n-rwxr-xr-x 1 agente agente  89 dic  4 19:00 zombie_process.sh');
+    if (state.currentUser === 'agente') {
+      state.verifiedTrap = true;
+      setFeedback('✓ Paso 11: Enlace falso verificado correctamente como agente.', 'ok');
+    }
+    return;
+  }
+
+  // Carpeta mision general
+  if (resolved.includes('/home/agente/mision') && state.extracted) {
+    if (parts.includes('-la') || parts.includes('-l') || parts.includes('-lh')) {
+      print('total 24\ndrwxr-xr-x 5 agente agente 4096 dic  4 19:00 .\ndrwxr-xr-x 3 agente agente 4096 dic  4 19:00 ..\ndrwxr-xr-x 2 agente agente 4096 dic  4 19:00 evidencia\ndrwxr-xr-x 2 agente agente 4096 dic  4 19:00 logs\ndrwxr-xr-x 2 agente agente 4096 dic  4 19:00 oculto\ndrwxr-xr-x 2 agente agente 4096 dic  4 19:00 trampa');
+    } else {
+      print('evidencia  logs  oculto  trampa');
+    }
+    if (state.currentUser === 'agente') state.reconDone = true;
+    return;
+  }
+
+  print('total 8\n.');
+}
+
+function handleCd(path) {
+  const resolved = resolvePath(path);
+  if (resolved.includes('/home/agente') && !state.agenteCreated) {
+    print('bash: cd: ' + path + ': No such file or directory', 'error');
+    return;
+  }
+  state.currentDir = resolved;
+  print(''); // silence
+}
+
+function handleCp(parts) {
+  const full = parts.join(' ');
+
+  // Paso 1: copiar tar de la USB
+  if (full.includes('mision_ubuntu_archivos_v2.tar.gz')) {
+    if (!state.usbMounted) {
+      print('cp: cannot stat ...: No such file or directory', 'error');
+      return;
+    }
+    print('Archivo copiado a ~');
+    setFeedback('✓ Archivo de la USB copiado correctamente.', 'ok');
+    return;
+  }
+
+  // Paso 26: copiar respaldo a USB
+  if (full.includes('evidencia_mision.tar.gz') && full.includes('SUNTRONICS')) {
+    state.copiedToUsb = true;
+    print('evidencia_mision.tar.gz copiado a /media/ubuntu/SUNTRONICS/');
+    setFeedback('✓ Paso 26: Respaldo copiado a la USB.', 'ok');
+    return;
+  }
+
+  // Paso 26: copiar log a USB
+  if (full.includes('acceso.log') && full.includes('SUNTRONICS')) {
+    print('acceso.log copiado a /media/ubuntu/SUNTRONICS/');
+    setFeedback('✓ Log de acceso copiado a la USB.', 'ok');
+    return;
+  }
+
+  // Copias al reporte
+  if (full.includes('mi_reporte') || full.includes('evidencia')) {
+    print('Archivos copiados.');
+    setFeedback('✓ Archivos copiados al reporte.', 'ok');
+    return;
+  }
+
+  print('cp: operación completada (simulado).');
+}
+
+function handleTar(parts) {
+  if (parts.includes('-xzvf') || parts.includes('-x')) {
+    if (parts.some(p => p.includes('mision_ubuntu_archivos_v2'))) {
+      state.extracted = true;
+      print('mision_ubuntu/\nmision_ubuntu/evidencia/\nmision_ubuntu/evidencia/clave.txt\nmision_ubuntu/trampa/\nmision_ubuntu/logs/acceso.log\nmision_ubuntu/oculto/.clave_backup\nmision_ubuntu/trampa/zombie_process.sh');
+      setFeedback('✓ Paso 1 completado: archivos extraídos.', 'ok');
+    }
+  } else if (parts.includes('-czvf') || parts.includes('-c')) {
+    state.tarCreated = true;
+    print('evidencia_mision.tar.gz creado correctamente.');
+    setFeedback('✓ Respaldo empaquetado.', 'ok');
+  }
+}
+
+function handleSudo(args) {
+  const cmd = args.join(' ');
+  if (args[0] === 'cp') {
+    handleCp(args);
+    return;
+  }
+  if (cmd.startsWith('adduser agente')) {
+    state.agenteCreated = true;
+    print('Adding user `agente\' ...\nAdding new group `agente\' ...\nAdding new user `agente\' ...\nNew password: (usa mision2026 al hacer su)\nRetype new password:\npasswd: password updated successfully\nChanging the user information for agente\nEnter the new value, or press ENTER for the default');
+    setFeedback('✓ Usuario agente creado. Contraseña: mision2026', 'ok');
+  } else if (cmd.includes('usermod -aG sudo agente')) {
+    print('Usuario agente agregado al grupo sudo.');
+    setFeedback('✓ Agente tiene privilegios sudo.', 'ok');
+  } else if (cmd.includes('mv') && cmd.includes('mision')) {
+    state.moved = true;
+    print('Misión movida a /home/agente/mision');
+    setFeedback('✓ Paso 3: Carpeta misión movida correctamente.', 'ok');
+  } else if (cmd.includes('chown -R agente:agente')) {
+    print('Propietario cambiado a agente:agente');
+  } else if (cmd.includes('chmod 000') && cmd.includes('clave.txt')) {
+    state.clavePerm = '000';
+    state.permisosSet = true;
+    print('Permisos de clave.txt establecidos a 000');
+    setFeedback('✓ Paso 3: permisos aplicados correctamente.', 'ok');
+  } else if (cmd.includes('chmod 644') && cmd.includes('clave.txt')) {
+    state.clavePerm = '644';
+    state.chmod644 = true;
+    print('Permisos de clave.txt cambiados a 644');
+    setFeedback('✓ Evadiste la protección. Clave accesible.', 'ok');
+  } else if (cmd.includes('ln -s')) {
+    state.symlinkFixed = true;
+    state.trapFixed2 = true;
+    print('Enlace simbólico creado.');
+    setFeedback('✓ Trampa del enlace falso reparada.', 'ok');
+  } else if (cmd.includes('rm') || cmd.includes('bash -c')) {
+    state.trapFixed2 = true;
+    print('Comando sudo ejecutado.');
+  } else {
+    print('sudo: ' + cmd + ' ejecutado (simulado).');
+  }
+}
+
+function handleSu(parts) {
+  const user = parts[1] === '-' ? parts[2] : parts[1];
+  if (user === 'agente' || parts.includes('agente')) {
+    if (!state.agenteCreated) {
+      print('su: user agente does not exist', 'error');
+      return;
+    }
+    print('Password:');
+    state.waitingPassword = true;
+    state.passwordTarget = 'agente';
+    return;
+  }
+  if (user === 'ubuntu') {
+    state.currentUser = 'ubuntu';
+    state.currentDir = '/home/ubuntu';
+    print('Cambiado a usuario ubuntu.');
+  }
+}
+
+function handleGrep(parts) {
+  const path = parts[parts.length - 1];
+  if (state.clavePerm === '000' && state.currentUser === 'agente') {
+    print('grep: /home/agente/mision/evidencia/clave.txt: Permission denied');
+    print('ARCHIVO BLOQUEADO. El atacante detectó tu visita y bloqueó el acceso.');
+    state.grepBlocked = true;
+    setFeedback('✓ Detectaste el bloqueo (correcto). Debes evadirlo.', 'ok');
+    return;
+  }
+  if (state.clavePerm === '644' || state.currentUser === 'ubuntu') {
+    print('/home/agente/mision/evidencia/clave.txt:clave maestra:AGENTE-CETIS-2026');
+    print('/home/agente/mision/oculto/.clave_backup:Clave secundaria: BACKUP-KEY-9981');
+    state.grep2 = true;
+    state.grep3 = true;
+    state.grepFinal = true;
+    state.secondaryKey = true;
+    setFeedback('✓ Claves encontradas correctamente.', 'ok');
+  } else {
+    print('No se encontraron coincidencias o permiso denegado.');
+  }
+}
+
+function handleCat(parts) {
+  if (parts.some(p => p.includes('clave.txt'))) {
+    if (state.clavePerm === '000' && state.currentUser !== 'ubuntu') {
+      print('cat: clave.txt: Permission denied', 'error');
+      return;
+    }
+    print(evidenceContent.clave);
+    state.sawMasterKey = true;
+    setFeedback('✓ ¡Clave maestra obtenida! AGENTE-CETIS-2026', 'ok');
+  } else if (parts.some(p => p.includes('acceso.log'))) {
+    print(evidenceContent.log);
+  }
+}
+
+function handleChmod(parts) {
+  if (parts.includes('000') || parts.includes('644')) {
+    print('Usa sudo chmod ...');
+  } else if (parts.includes('+x')) {
+    print('Permisos de ejecución otorgados.');
+    if (parts.some(p => p.includes('zombie'))) {
+      // ready to run
+    }
+  }
+}
+
+function handleMv(parts) {
+  if (parts.some(p => p.includes('mision'))) {
+    print('Usa sudo mv ...');
+  }
+}
+
+function handleLn(parts) {
+  print('Usa sudo ln ...');
+}
+
+function handlePs() {
+  let out = 'USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\n';
+  out += 'ubuntu    1234  0.1  0.5  12345  5678 pts/0    Ss   19:00   0:00 bash\n';
+  if (state.zombieRunning) {
+    out += 'agente    4321  0.0  1.2  23456  8901 pts/0    S    19:30   0:05 ./zombie_process.sh\n';
+    out += 'agente    4322  0.0  0.8  12345  4567 pts/0    Z    19:30   0:00 [zombie] <defunct>\n';
+  }
+  print(out);
+  if (state.zombieRunning) {
+    setFeedback('✓ Proceso zombie visible. Anótalo para el reporte.', 'ok');
+  }
+}
+
+// Manejo de ejecución de zombie
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement.id === 'cmdInput') {
+    const input = document.getElementById('cmdInput');
+    const cmd = input.value;
+    input.value = '';
+    if (cmd.includes('zombie_process.sh') && cmd.includes('&')) {
+      state.zombieRunning = true;
+      state.processes.push('zombie_process.sh');
+      print('Proceso zombie iniciado en segundo plano [1]');
+      setFeedback('✓ Proceso zombie ejecutado. Usa ps aux para observarlo.', 'ok');
+      updateProgress();
+    } else {
+      execute(cmd);
+    }
+  }
+});
+
+// Botones
+document.getElementById('btnUsb').onclick = mountUSB;
+document.getElementById('btnGuia').onclick = () => document.getElementById('modalGuia').classList.add('active');
+document.getElementById('btnProfesor').onclick = () => document.getElementById('modalProfesor').classList.add('active');
+document.getElementById('btnReset').onclick = () => location.reload();
+
+function checkProfesor() {
+  const pass = document.getElementById('profPass').value;
+  if (pass === 'profesor160' || pass === 'CETIS160Prof') {
+    document.getElementById('profContent').style.display = 'block';
+    document.getElementById('profSteps').textContent = `CONTRASEÑA PROFESOR: profesor160
+
+PASO 1: ls -lh /media/ubuntu/*/
+         cp /media/ubuntu/SUNTRONICS/mision_ubuntu_archivos_v2.tar.gz ~/
+         cd ~
+         tar -xzvf mision_ubuntu_archivos_v2.tar.gz
+
+PASO 2: sudo adduser agente
+         (password: mision2026)
+
+PASO 3: sudo mv ~/mision_ubuntu /home/agente/mision
+
+PASO 4: sudo chown -R agente:agente /home/agente/mision
+         sudo chmod 000 /home/agente/mision/evidencia/clave.txt
+
+PASO 4.1: su - agente   (password: mision2026)
+PASO 4.2: ls -la /home/agente/mision
+
+PASO 5: whoami
+PASO 6: cd /home/agente/mision ; ls -la
+
+PASO 7: grep -r "clave" /home/agente/mision
+
+PASO 8: su - ubuntu
+PASO 9: sudo chmod 644 /home/agente/mision/evidencia/clave.txt
+
+PASO 10: su - agente
+PASO 11: cat /home/agente/mision/evidencia/clave.txt
+         (muestra: clave maestra:AGENTE-CETIS-2026)
+
+PASO 13: grep -r "clave" /home/agente/mision
+
+PASO 14: su - ubuntu
+PASO 15: cd /home/agente/mision/trampa
+          sudo rm -f enlace_falso.txt LEEME_enlace.txt
+          sudo ln -s ../evidencia/clave.txt enlace_falso
+          sudo chown -h agente:agente enlace_falso
+
+PASO 16: su - agente
+PASO 17: ls -la /home/agente/mision/trampa
+
+PASO 19: sudo bash -c 'cd /home/agente/mision/trampa && sudo rm -f ... && sudo ln -s ...'
+
+PASO 25: grep -ri "clave" /home/agente/mision
+         Clave secundaria: BACKUP-KEY-9981
+
+PASO 26: cd /home/agente/mision/trampa
+          chmod +x zombie_process.sh
+          ./zombie_process.sh &
+
+PASO 27: ps aux | grep zombie
+          free -h ; df -h
+
+PASO 28: pkill -f zombie_process.sh
+PASO 29: ps aux | grep zombie
+
+PASO 30-31: mkdir -p ~/mi_reporte
+             cp ... ; tar -czvf ~/evidencia_mision.tar.gz ~/mi_reporte/
+
+PASO 33: exit
+          sudo cp /home/agente/evidencia_mision.tar.gz /media/ubuntu/SUNTRONICS/
+          sudo cp /home/agente/mision/logs/acceso.log /media/ubuntu/SUNTRONICS/
+
+PASO 34: ls /media/ubuntu/SUNTRONICS/`;
+  } else {
+    alert('Contraseña incorrecta. Acceso denegado.');
+    document.getElementById('profPass').value = '';
+  }
+}
+
+function enviarReporte() {
+  const nombre = document.getElementById('nombreAlumno').value.trim();
+  const grupo = document.getElementById('grupoAlumno').value.trim();
+  const correo = document.getElementById('correoAlumno').value.trim();
+  const fecha = document.getElementById('fechaAlumno').value;
+  const status = document.getElementById('envioStatus');
+  const tiempo = getElapsedTime();
+
+  if (!nombre || !correo || !grupo) {
+    status.textContent = 'Completa nombre, grupo y correo antes de enviar.';
+    return;
+  }
+
+  status.textContent = 'Enviando evidencia...';
+
+  const data = {
+    nombre: nombre,
+    grupo: grupo,
+    correo_alumno: correo,
+    fecha: fecha,
+    tiempo_total: tiempo,
+    estado: 'MISIÓN UBUNTU COMPLETADA',
+    fases_validadas: state.completedPhases.size + ' / ' + phases.length,
+    mensaje: 'El alumno ha superado todas las fases del simulador de Misión Ubuntu (CETIS 160).',
+    destino_profesor: 'juanrodriguezl@uninnova.mx',
+    _replyto: correo,
+    _subject: 'Misión Ubuntu Completada - ' + nombre + ' (' + grupo + ')'
+  };
+
+  fetch('https://formspree.io/f/xkjbwdgj', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify(data)
+  })
+  .then(response => {
+    if (response.ok) {
+      status.innerHTML = '✅ Evidencia enviada correctamente al profesor.<br>Ya puedes cerrar esta ventana.';
+    } else {
+      status.textContent = 'No se pudo enviar automáticamente. Usa el botón Descargar evidencia y envíala manualmente.';
+    }
+  })
+  .catch(() => {
+    status.textContent = 'Error de conexión. Usa el botón Descargar evidencia y envíala por correo.';
+  });
+}
+
+function descargarEvidencia() {
+  const nombre = document.getElementById('nombreAlumno').value.trim() || 'Alumno';
+  const grupo = document.getElementById('grupoAlumno').value.trim() || 'Sin grupo';
+  const correo = document.getElementById('correoAlumno').value.trim() || 'no-indicado';
+  const fecha = document.getElementById('fechaAlumno').value || new Date().toISOString().split('T')[0];
+  const tiempo = getElapsedTime();
+
+  const contenido = 
+`========================================
+  EVIDENCIA DE MISIÓN UBUNTU COMPLETADA
+  CETIS 160 - Ciberseguridad
+========================================
+Nombre: ${nombre}
+Grupo: ${grupo}
+Correo: ${correo}
+Fecha: ${fecha}
+Tiempo total: ${tiempo}
+Estado: COMPLETADA
+Fases validadas: ${state.completedPhases.size} de ${phases.length}
+========================================
+Este archivo certifica que el alumno terminó
+correctamente el simulador de práctica.
+Enviar a: juanrodriguezl@uninnova.mx
+========================================`;
+
+  const blob = new Blob([contenido], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Evidencia_Mision_Ubuntu_${nombre.replace(/\s+/g, '_')}_${grupo}.txt`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  document.getElementById('envioStatus').textContent = 
+    'Evidencia descargada. Puedes enviarla a juanrodriguezl@uninnova.mx';
+}
+
+// Temporizador
+let startTime = null;
+let timerInterval = null;
+let timeExceeded = false;
+
+function startTimer() {
+  if (timerInterval) return;
+  startTime = Date.now();
+  timerInterval = setInterval(updateTimer, 1000);
+  updateTimer();
+}
+
+function updateTimer() {
+  if (!startTime) return;
+  const elapsed = Math.floor((Date.now() - startTime) / 1000);
+  const mins = Math.floor(elapsed / 60);
+  const secs = elapsed % 60;
+  const display = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+  const box = document.getElementById('timerBox');
+  box.textContent = display;
+
+  if (elapsed >= 20 * 60 && !timeExceeded) {
+    timeExceeded = true;
+    box.style.background = '#b71c1c';
+    box.style.color = '#fff';
+    setFeedback('⏰ Tiempo excedido (más de 20 minutos). Puedes continuar sin problema.', 'bad');
+    print('\n⚠️  AVISO: Has superado los 20 minutos. Puedes seguir trabajando normalmente.', 'error');
+  }
+}
+
+function getElapsedTime() {
+  if (!startTime) return '00:00';
+  const elapsed = Math.floor((Date.now() - startTime) / 1000);
+  const mins = Math.floor(elapsed / 60);
+  const secs = elapsed % 60;
+  return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+}
+
+// Inicialización
+initFS();
+updatePrompt();
+print('Bienvenido al Simulador de Misión Ubuntu - CETIS 160', 'success');
+print('Escribe comandos como en una terminal real de Ubuntu.');
+print('Primero inserta la USB con el botón superior.');
+print('');
+updateProgress();
+startTimer();
+</script>
+</body>
+</html>
